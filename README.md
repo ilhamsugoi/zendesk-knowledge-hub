@@ -13,6 +13,7 @@ style.css           Paste as style.html in Apps Script
 appsscript.json     Apps Script manifest + Analytics Data API service
 docs/index.html     Static GitHub Pages live demo
 package.json        Local preview and syntax check scripts
+LICENSE             MIT License
 ```
 
 ## Live Demo
@@ -278,3 +279,7 @@ The formatter applies frozen rows/columns, filters, custom column widths, sectio
 - `ZENDESK_INCLUDE_COMMENTS=true` counts comments per article, but it may slow down sync if the Help Center has many articles.
 - The master FAQ only accepts drafts with `Approved` status, so unfinished drafts do not enter the master document.
 - `syncZendeskArticlesToFAQMasterDoc` replaces the master document with live articles from Zendesk. Use it when the Google Docs master should mirror Help Center content, not when the doc is intended as a manual editing source.
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
