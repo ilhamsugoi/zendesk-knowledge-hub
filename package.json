@@ -1,0 +1,17 @@
+{
+  "name": "zendesk-knowledge-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Google Apps Script dashboard for Zendesk Guide, GA4 Help Center analytics, and FAQ review workflow.",
+  "scripts": {
+    "preview": "node scripts/preview.js",
+    "check": "node -e \"new Function(require('fs').readFileSync('Code.gs','utf8')); console.log('Code.gs syntax ok')\""
+  },
+  "keywords": [
+    "google-apps-script",
+    "zendesk",
+    "ga4",
+    "dashboard",
+    "knowledge-base"
+  ]
+}

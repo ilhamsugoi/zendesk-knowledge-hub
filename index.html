@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zendesk Knowledge Hub</title>
+  <meta name="description" content="Dashboard Apps Script untuk membaca metric Zendesk, GA4, FAQ workflow, dan menjalankan sync laporan.">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <?!= include('style'); ?>
+</head>
+<body>
+  <main class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-block">
+        <div class="brand-mark">G</div>
+        <div>
+          <h1>Help Center</h1>
+          <p>Dashboard</p>
+        </div>
+      </div>
+      <nav class="side-nav" aria-label="Dashboard sections">
+        <button class="nav-btn active" data-view="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+        <button class="nav-btn" data-view="zendesk"><i data-lucide="database"></i><span>Zendesk</span></button>
+        <button class="nav-btn" data-view="ga4"><i data-lucide="chart-no-axes-combined"></i><span>GA4</span></button>
+        <button class="nav-btn" data-view="faq"><i data-lucide="file-question"></i><span>FAQ</span></button>
+        <button class="nav-btn" data-view="maintenance"><i data-lucide="settings-2"></i><span>Tools</span></button>
+      </nav>
+      <div class="sidebar-status">
+        <span>Status</span>
+        <strong id="globalStatus">Ready</strong>
+      </div>
+    </aside>
+
+    <section class="app-main">
+      <header class="topbar">
+        <div>
+          <p class="section-label" id="sectionLabel">Overview</p>
+          <h2 id="pageTitle">Dashboard Summary</h2>
+          <p id="pageSubtitle">Metric utama dari sheet laporan yang sudah tersimpan di spreadsheet.</p>
+        </div>
+        <div class="top-actions">
+          <button class="ghost-btn compact" id="refreshMetrics"><i data-lucide="refresh-cw"></i> Refresh</button>
+          <button class="primary-btn compact" id="runAllReports"><i data-lucide="play"></i> Pull All Reports</button>
+        </div>
+      </header>
+
+      <section class="view active" data-view-section="overview">
+        <div class="metric-grid" id="overviewMetricGrid">
+          <div class="metric-card"><span>Loading</span><strong>-</strong><small>Mengambil data sheet...</small></div>
+        </div>
+        <div class="dashboard-grid">
+          <article class="panel">
+            <div class="panel-head"><div><h3>Top Searches</h3><p>Query paling sering dicari user.</p></div></div>
+            <div class="mini-list" id="overviewTopQueries"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>Content Gaps</h3><p>Query dengan coverage rendah.</p></div></div>
+            <div class="mini-list" id="overviewContentGaps"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>Top Articles</h3><p>Artikel dengan views tertinggi.</p></div></div>
+            <div class="mini-list" id="overviewTopArticles"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>Workflow Status</h3><p>Status konten dan draft FAQ.</p></div></div>
+            <div class="mini-list" id="overviewWorkflow"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" data-view-section="zendesk">
+        <div class="metric-grid small" id="zendeskMetricGrid"></div>
+        <div class="content-layout">
+          <article class="panel">
+            <div class="panel-head">
+              <div><h3>Content Status</h3><p>Distribusi status artikel dari sheet Tracker.</p></div>
+              <span id="zendeskStatus">Ready</span>
+            </div>
+            <div class="mini-list" id="zendeskStatusList"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>Zendesk Actions</h3><p>Tarik artikel dan buat master document dari Zendesk.</p></div></div>
+            <div class="action-row">
+              <button class="primary-btn" id="syncZendesk"><i data-lucide="refresh-cw"></i> Sync Zendesk Sheets</button>
+              <button class="ghost-btn" id="syncMasterDoc"><i data-lucide="file-text"></i> Sync Master Doc</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" data-view-section="ga4">
+        <div class="metric-grid small" id="ga4MetricGrid"></div>
+        <div class="dashboard-grid">
+          <article class="panel">
+            <div class="panel-head">
+              <div><h3>Search Demand</h3><p>Query Help Center dari GA4.</p></div>
+              <span id="ga4Status">Ready</span>
+            </div>
+            <div class="mini-list" id="ga4TopQueries"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>Content Gaps</h3><p>Prioritas gap berdasarkan search count.</p></div></div>
+            <div class="mini-list" id="ga4ContentGaps"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>Article Performance</h3><p>Artikel dengan page views tertinggi.</p></div></div>
+            <div class="mini-list" id="ga4TopArticles"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>GA4 Actions</h3><p>Tarik search query, article pages, trends, gaps, dan dashboard.</p></div></div>
+            <div class="action-row">
+              <button class="primary-btn" id="syncGA4"><i data-lucide="chart-no-axes-combined"></i> Sync GA4 Sheets</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" data-view-section="faq">
+        <div class="metric-grid small" id="faqMetricGrid"></div>
+        <div class="content-layout">
+          <article class="panel">
+            <div class="panel-head">
+              <div><h3>FAQ Workflow</h3><p>Status draft, approval, revision, dan master doc.</p></div>
+              <span id="faqDraftStatus">Ready</span>
+            </div>
+            <div class="mini-list" id="faqStatusList"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>FAQ Actions</h3><p>Buat draft, kirim review Slack, dan sync draft approved.</p></div></div>
+            <div class="action-row">
+              <button class="primary-btn" id="setupFAQWorkflow"><i data-lucide="settings-2"></i> Setup FAQ Sheets</button>
+              <button class="ghost-btn" id="createFAQGuide"><i data-lucide="book-open-text"></i> Refresh Template</button>
+              <button class="ghost-btn" id="newFAQDraft"><i data-lucide="file-plus-2"></i> New Draft</button>
+              <button class="ghost-btn" id="sendFAQReview"><i data-lucide="send"></i> Send Review</button>
+              <button class="ghost-btn" id="syncApprovedFAQ"><i data-lucide="file-check-2"></i> Sync Approved</button>
+              <button class="ghost-btn" id="installFAQTrigger"><i data-lucide="timer-reset"></i> Auto Sync</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" data-view-section="maintenance">
+        <div class="content-layout">
+          <article class="panel">
+            <div class="panel-head">
+              <div><h3>Maintenance</h3><p>Rapi ulang sheet atau hapus sheet laporan tanpa menghapus FAQ Drafts dan FAQ Template.</p></div>
+              <span id="maintenanceStatus">Ready</span>
+            </div>
+            <div class="action-row">
+              <button class="ghost-btn" id="reformatSheets"><i data-lucide="paintbrush"></i> Reformat All Sheets</button>
+              <button class="danger-btn" id="clearSpreadsheet"><i data-lucide="trash-2"></i> Clear Report Sheets</button>
+            </div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>Required Properties</h3><p>Isi di Apps Script Project Settings -> Script Properties.</p></div></div>
+            <div class="property-grid">
+              <code>SPREADSHEET_ID</code>
+              <code>ZENDESK_SUBDOMAIN</code>
+              <code>ZENDESK_LOCALE</code>
+              <code>ZENDESK_EMAIL</code>
+              <code>ZENDESK_API_TOKEN</code>
+              <code>GA4_PROPERTY_ID</code>
+              <code>FAQ_MASTER_DOC_ID</code>
+              <code>SLACK_BOT_TOKEN</code>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel log-panel">
+        <div class="panel-head">
+          <div><h3>Execution Log</h3><p>Ringkasan eksekusi tombol dashboard.</p></div>
+          <button class="ghost-btn compact" id="clearLog">Clear</button>
+        </div>
+        <pre id="logBox">Menunggu perintah...</pre>
+      </section>
+      <p class="metric-footnote" id="metricFootnote">Last sync: -</p>
+    </section>
+  </main>
+
+  <script>
+    const viewCopy = {
+      overview: ['Overview', 'Dashboard Summary', 'Metric utama dari sheet laporan yang sudah tersimpan di spreadsheet.'],
+      zendesk: ['Zendesk', 'Content Inventory', 'Artikel, status, helpfulness, dan master content dari Zendesk Guide.'],
+      ga4: ['GA4', 'Search and Article Performance', 'Search demand, content gaps, article views, dan engagement dari GA4.'],
+      faq: ['FAQ', 'FAQ Workflow', 'Draft FAQ, approval Slack, template, dan sinkronisasi ke master doc.'],
+      maintenance: ['Tools', 'Maintenance and Settings', 'Tool operasional untuk merapikan atau membersihkan sheet laporan.']
+    };
+
+    function setStatus(id, text) {
+      const status = document.getElementById(id);
+      if (status) status.textContent = text;
+      document.getElementById('globalStatus').textContent = text;
+    }
+
+    function log(message) {
+      const box = document.getElementById('logBox');
+      const time = new Date().toLocaleTimeString('id-ID');
+      box.textContent += '\n[' + time + '] ' + message;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function escapeHtml(value) {
+      return String(value === undefined || value === null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatNumber(value) {
+      if (typeof value === 'string') return value;
+      return Number(value || 0).toLocaleString('id-ID');
+    }
+
+    function byLabel(cards, labels) {
+      return labels.map(function(label) {
+        return (cards || []).find(function(card) { return card.label === label; });
+      }).filter(Boolean);
+    }
+
+    function renderCards(id, cards) {
+      const element = document.getElementById(id);
+      if (!element) return;
+      if (!cards || !cards.length) {
+        element.innerHTML = '<div class="metric-card"><span>No data</span><strong>-</strong><small>Jalankan Pull All Reports dulu.</small></div>';
+        return;
+      }
+      element.innerHTML = cards.map(function(card) {
+        return [
+          '<div class="metric-card">',
+          '<span>' + escapeHtml(card.label) + '</span>',
+          '<strong>' + escapeHtml(formatNumber(card.value)) + '</strong>',
+          '<small>' + escapeHtml(card.detail || '') + '</small>',
+          '</div>'
+        ].join('');
+      }).join('');
+    }
+
+    function renderList(id, rows) {
+      const element = document.getElementById(id);
+      if (!element) return;
+      if (!rows || !rows.length) {
+        element.innerHTML = '<div class="empty-line">Belum ada data</div>';
+        return;
+      }
+      element.innerHTML = rows.map(function(row) {
+        const meta = row.meta ? '<small>' + escapeHtml(row.meta) + '</small>' : '';
+        return '<div class="mini-row"><span>' + escapeHtml(row.label || '-') + meta + '</span><strong>' + escapeHtml(formatNumber(row.count || 0)) + '</strong></div>';
+      }).join('');
+    }
+
+    function renderDashboardMetrics(data) {
+      const cards = data && data.cards ? data.cards : [];
+      const lists = data && data.lists ? data.lists : {};
+      const workflowRows = []
+        .concat(lists.contentStatus || [])
+        .concat(lists.faqStatus || []);
+
+      renderCards('overviewMetricGrid', cards);
+      renderCards('zendeskMetricGrid', byLabel(cards, ['Total Articles', 'Helpful Rate']));
+      renderCards('ga4MetricGrid', byLabel(cards, ['Search Events', 'Article Views', 'Content Gaps']));
+      renderCards('faqMetricGrid', byLabel(cards, ['FAQ Drafts']));
+
+      renderList('overviewTopQueries', lists.topQueries);
+      renderList('overviewContentGaps', lists.contentGaps);
+      renderList('overviewTopArticles', lists.topArticles);
+      renderList('overviewWorkflow', workflowRows);
+      renderList('zendeskStatusList', lists.contentStatus);
+      renderList('ga4TopQueries', lists.topQueries);
+      renderList('ga4ContentGaps', lists.contentGaps);
+      renderList('ga4TopArticles', lists.topArticles);
+      renderList('faqStatusList', lists.faqStatus);
+
+      document.getElementById('metricFootnote').textContent = 'Last sync: ' + (data && data.lastSync ? data.lastSync : '-');
+    }
+
+    function refreshDashboardMetrics(showLog) {
+      if (!window.google || !google.script || !google.script.run) {
+        renderDashboardMetrics({ cards: [], lists: {} });
+        if (showLog) log('Preview lokal: metric akan muncul setelah deploy Apps Script.');
+        return;
+      }
+      if (showLog) log('Mengambil metric dashboard...');
+      google.script.run
+        .withSuccessHandler(function(result) {
+          renderDashboardMetrics(result || {});
+          if (showLog) log('Metric dashboard diperbarui.');
+        })
+        .withFailureHandler(function(error) {
+          log('Gagal mengambil metric dashboard: ' + (error && error.message ? error.message : error));
+        })
+        .getWebAppDashboardMetrics();
+    }
+
+    function runServerFunction(name, statusId, payload) {
+      setStatus(statusId, 'Running');
+      log('Menjalankan ' + name + '...');
+      if (!window.google || !google.script || !google.script.run) {
+        setStatus(statusId, 'Local preview');
+        log('Preview lokal: function server hanya berjalan setelah deploy Apps Script.');
+        return;
+      }
+
+      const runner = google.script.run
+        .withSuccessHandler(function(result) {
+          setStatus(statusId, 'Done');
+          log(name + ' selesai: ' + JSON.stringify(result));
+          if (result && result.docUrl) window.open(result.docUrl, '_blank');
+          if (result && result.masterDocUrl) log('Master Doc: ' + result.masterDocUrl);
+          refreshDashboardMetrics(false);
+        })
+        .withFailureHandler(function(error) {
+          setStatus(statusId, 'Error');
+          log(name + ' gagal: ' + (error && error.message ? error.message : error));
+        });
+
+      if (payload === undefined) {
+        runner[name]();
+      } else {
+        runner[name](payload);
+      }
+    }
+
+    function setActiveView(view) {
+      document.querySelectorAll('.nav-btn').forEach(function(button) {
+        button.classList.toggle('active', button.dataset.view === view);
+      });
+      document.querySelectorAll('[data-view-section]').forEach(function(section) {
+        section.classList.toggle('active', section.dataset.viewSection === view);
+      });
+      const copy = viewCopy[view] || viewCopy.overview;
+      document.getElementById('sectionLabel').textContent = copy[0];
+      document.getElementById('pageTitle').textContent = copy[1];
+      document.getElementById('pageSubtitle').textContent = copy[2];
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(function(button) {
+      button.addEventListener('click', function() {
+        setActiveView(button.dataset.view);
+      });
+    });
+
+    document.getElementById('refreshMetrics').addEventListener('click', function() {
+      refreshDashboardMetrics(true);
+    });
+
+    document.getElementById('runAllReports').addEventListener('click', function() {
+      runServerFunction('runAllHelpCenterReports', 'globalStatus');
+    });
+
+    document.getElementById('syncZendesk').addEventListener('click', function() {
+      runServerFunction('syncZendeskGuideToSheets', 'zendeskStatus');
+    });
+
+    document.getElementById('syncMasterDoc').addEventListener('click', function() {
+      runServerFunction('syncZendeskArticlesToFAQMasterDoc', 'zendeskStatus');
+    });
+
+    document.getElementById('syncGA4').addEventListener('click', function() {
+      runServerFunction('syncGA4HelpCenterDashboard', 'ga4Status');
+    });
+
+    document.getElementById('setupFAQWorkflow').addEventListener('click', function() {
+      runServerFunction('setupFAQDraftWorkflow', 'faqDraftStatus');
+    });
+
+    document.getElementById('createFAQGuide').addEventListener('click', function() {
+      runServerFunction('createFAQTemplateSheet', 'faqDraftStatus');
+    });
+
+    document.getElementById('newFAQDraft').addEventListener('click', function() {
+      const title = window.prompt('Judul FAQ baru?', 'FAQ Promo ');
+      if (!title) return;
+      const owner = window.prompt('Owner/PIC?', '') || '';
+      const reviewer = window.prompt('Reviewer Slack/email?', '') || '';
+      const source = window.prompt('Source/Campaign?', '') || '';
+      runServerFunction('createFAQDraft', 'faqDraftStatus', { title, owner, reviewer, source });
+    });
+
+    document.getElementById('sendFAQReview').addEventListener('click', function() {
+      const faqId = window.prompt('FAQ ID yang mau dikirim review? Kosongkan untuk draft terakhir.', '');
+      runServerFunction('sendFAQReviewToSlack', 'faqDraftStatus', faqId || '');
+    });
+
+    document.getElementById('syncApprovedFAQ').addEventListener('click', function() {
+      runServerFunction('syncApprovedFAQDraftsToMaster', 'faqDraftStatus');
+    });
+
+    document.getElementById('installFAQTrigger').addEventListener('click', function() {
+      runServerFunction('installFAQApprovedSyncTrigger', 'faqDraftStatus');
+    });
+
+    document.getElementById('reformatSheets').addEventListener('click', function() {
+      runServerFunction('reformatAllSheets', 'maintenanceStatus');
+    });
+
+    document.getElementById('clearSpreadsheet').addEventListener('click', function() {
+      const confirmed = window.confirm('Ini akan menghapus semua sheet laporan, tetapi tetap menyimpan FAQ Drafts dan FAQ Template. Lanjut?');
+      if (!confirmed) return;
+      const typed = window.prompt('Ketik CLEAR untuk konfirmasi hapus semua sheet selain FAQ Drafts dan FAQ Template.', '');
+      if (typed !== 'CLEAR') {
+        log('Clear Report Sheets dibatalkan.');
+        return;
+      }
+      runServerFunction('clearAllSpreadsheetSheets', 'globalStatus');
+    });
+
+    document.getElementById('clearLog').addEventListener('click', function() {
+      document.getElementById('logBox').textContent = 'Menunggu perintah...';
+      setStatus('maintenanceStatus', 'Ready');
+    });
+
+    refreshDashboardMetrics(false);
+    if (window.lucide) window.lucide.createIcons();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zendesk Knowledge Hub Demo</title>
+  <meta name="description" content="Static portfolio demo for a Zendesk, GA4, and FAQ workflow dashboard built with Google Apps Script.">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: oklch(99% 0.002 240);
+      --surface: oklch(100% 0 0);
+      --fg: oklch(18% 0.012 250);
+      --muted: oklch(54% 0.012 250);
+      --border: oklch(92% 0.005 250);
+      --accent: oklch(58% 0.18 255);
+      --accent-2: oklch(66% 0.18 290);
+      --green: oklch(65% 0.18 145);
+      --yellow: oklch(75% 0.18 80);
+      --red: oklch(55% 0.22 25);
+      --code-bg: oklch(97% 0.003 250);
+      --nav-bg: oklch(99% 0.002 240 / 0.86);
+      --card-bg: var(--surface);
+      --radius: 12px;
+      --radius-lg: 16px;
+      --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
+      --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, "Cascadia Code", "Fira Code", Menlo, Consolas, monospace;
+      --transition: 0.2s ease;
+    }
+    [data-theme="dark"] {
+      --bg: oklch(12% 0.012 250);
+      --surface: oklch(16% 0.012 250);
+      --fg: oklch(93% 0.005 240);
+      --muted: oklch(60% 0.012 250);
+      --border: oklch(24% 0.012 250);
+      --accent: oklch(68% 0.18 255);
+      --accent-2: oklch(72% 0.18 290);
+      --code-bg: oklch(14% 0.012 250);
+      --nav-bg: oklch(12% 0.012 250 / 0.86);
+      --card-bg: oklch(18% 0.012 250);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: var(--fg);
+      background:
+        radial-gradient(circle at 15% 10%, oklch(68% 0.18 255 / 0.12), transparent 28rem),
+        radial-gradient(circle at 90% 0%, oklch(68% 0.18 290 / 0.10), transparent 25rem),
+        var(--bg);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+    button, a { font: inherit; }
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: 0 2rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--nav-bg);
+      backdrop-filter: blur(12px);
+    }
+    .header__inner {
+      max-width: 1120px;
+      height: 64px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .header__title {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+    .header__subtitle {
+      margin-top: 1px;
+      color: var(--muted);
+      font-size: 0.7rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .header__actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header__badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border: 1px solid oklch(65% 0.18 145 / 0.25);
+      border-radius: 100px;
+      color: var(--green);
+      background: oklch(65% 0.18 145 / 0.1);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .header__badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.35); }
+    }
+    .header__link,
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 34px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      background: var(--bg);
+      text-decoration: none;
+      cursor: pointer;
+      transition: color var(--transition), border-color var(--transition), background var(--transition);
+    }
+    .header__link { padding: 0 0.75rem; font-size: 0.8rem; font-weight: 600; }
+    .theme-toggle { width: 34px; }
+    .header__link:hover,
+    .theme-toggle:hover { color: var(--fg); border-color: var(--muted); background: var(--surface); }
+    .theme-toggle svg,
+    .header__link svg { width: 16px; height: 16px; }
+    .icon-sun { display: none; }
+    [data-theme="dark"] .icon-sun { display: block; }
+    [data-theme="dark"] .icon-moon { display: none; }
+    .main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 2rem 4rem;
+    }
+    .hero { padding: 58px 0 38px; }
+    .hero__content {
+      display: grid;
+      grid-template-columns: 1.14fr 0.86fr;
+      gap: 42px;
+      align-items: center;
+    }
+    .hero__tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.35rem 0.9rem;
+      margin-bottom: 1.25rem;
+      border: 1px solid oklch(58% 0.18 255 / 0.15);
+      border-radius: 100px;
+      color: var(--accent);
+      background: oklch(58% 0.18 255 / 0.08);
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .hero__heading {
+      max-width: 650px;
+      margin-bottom: 1rem;
+      color: var(--fg);
+      font-family: var(--font-display);
+      font-size: clamp(1.8rem, 4vw, 2.55rem);
+      font-weight: 760;
+      line-height: 1.12;
+      letter-spacing: -0.04em;
+    }
+    .gradient-text {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero__description {
+      max-width: 590px;
+      margin-bottom: 1.4rem;
+      color: var(--muted);
+      font-size: 0.96rem;
+      line-height: 1.75;
+    }
+    .hero__tech-stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tech-pill {
+      padding: 0.35rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      color: var(--muted);
+      background: var(--surface);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .hero__visual {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, var(--card-bg), oklch(97% 0.01 250 / 0.75));
+      box-shadow: 0 18px 55px oklch(18% 0.012 250 / 0.09);
+      padding: 1.1rem;
+    }
+    [data-theme="dark"] .hero__visual { background: linear-gradient(180deg, var(--card-bg), oklch(14% 0.012 250)); }
+    .flow-card {
+      display: grid;
+      gap: 12px;
+    }
+    .flow-node {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .flow-icon {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      color: #fff;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-weight: 800;
+    }
+    .flow-icon svg {
+      width: 30px;
+      height: 30px;
+      display: block;
+    }
+    .flow-icon--faq {
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+    }
+    .flow-node strong { display: block; font-size: 0.9rem; }
+    .flow-node span { display: block; color: var(--muted); font-size: 0.78rem; }
+    .flow-count {
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+    .controls {
+      margin-bottom: 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--card-bg);
+    }
+    .controls__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem;
+    }
+    .controls__title { font-size: 1rem; }
+    .controls__desc { color: var(--muted); font-size: 0.86rem; }
+    .controls__right { display: flex; gap: 0.75rem; }
+    .btn {
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 0 1rem;
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform var(--transition), box-shadow var(--transition), opacity var(--transition);
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn--primary {
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 10px 25px oklch(58% 0.18 255 / 0.22);
+    }
+    .btn--secondary {
+      color: var(--fg);
+      background: var(--surface);
+      border-color: var(--border);
+    }
+    .dashboard { display: grid; gap: 1.25rem; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .stat-card {
+      position: relative;
+      overflow: hidden;
+      min-height: 132px;
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--card-bg);
+      transition: transform var(--transition), border-color var(--transition);
+    }
+    .stat-card.active { transform: translateY(-2px); border-color: oklch(58% 0.18 255 / 0.35); }
+    .stat-card__header {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.9rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .stat-card__value {
+      margin-bottom: 0.2rem;
+      color: var(--fg);
+      font-family: var(--font-display);
+      font-size: 2rem;
+      font-weight: 760;
+      letter-spacing: -0.04em;
+    }
+    .stat-card__footer { color: var(--muted); font-size: 0.82rem; }
+    .stat-card__bar {
+      position: absolute;
+      inset: auto 0 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transform: scaleX(0.18);
+      transform-origin: left;
+      transition: transform 0.8s ease;
+    }
+    .stat-card.active .stat-card__bar { transform: scaleX(1); }
+    .dashboard__columns {
+      display: grid;
+      grid-template-columns: 1.04fr 0.96fr;
+      gap: 1rem;
+    }
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--card-bg);
+      overflow: hidden;
+    }
+    .panel__header {
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel__title { font-size: 0.95rem; font-weight: 720; }
+    .panel__badge {
+      padding: 0.25rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      color: var(--muted);
+      background: var(--bg);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .panel__body { padding: 1rem; }
+    .console-output {
+      height: 252px;
+      overflow: auto;
+      padding: 0.95rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--code-bg);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.7;
+    }
+    .console-line--success { color: var(--green); }
+    .console-line--warning { color: var(--yellow); }
+    .console-line--error { color: var(--red); }
+    .console-line--header { color: var(--accent); font-weight: 800; }
+    .dashboard-preview {
+      display: grid;
+      gap: 12px;
+    }
+    .preview-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    .preview-row strong { display: block; font-size: 0.9rem; }
+    .preview-row span { color: var(--muted); font-size: 0.78rem; }
+    .preview-row em {
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-style: normal;
+      font-weight: 800;
+    }
+    .table-wrapper { overflow-x: auto; }
+    .metric-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    .metric-table th,
+    .metric-table td {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    .metric-table th {
+      color: var(--muted);
+      font-size: 0.72rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .status-badge {
+      display: inline-flex;
+      padding: 0.2rem 0.55rem;
+      border-radius: 100px;
+      background: oklch(58% 0.18 255 / 0.1);
+      color: var(--accent);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .section {
+      margin-top: 2.5rem;
+    }
+    .section__header {
+      margin-bottom: 1rem;
+    }
+    .section__title {
+      margin-bottom: 0.35rem;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      letter-spacing: -0.03em;
+    }
+    .section__desc { color: var(--muted); }
+    .code-cards,
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .code-card,
+    .feature-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--card-bg);
+      overflow: hidden;
+    }
+    .code-card__label {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+    .code-card pre {
+      min-height: 220px;
+      padding: 1rem;
+      overflow: auto;
+      background: var(--code-bg);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      line-height: 1.65;
+    }
+    .feature-card { padding: 1rem; }
+    .feature-card__icon {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      margin-bottom: 0.8rem;
+      padding: 0 0.7rem;
+      border: 1px solid oklch(58% 0.18 255 / 0.18);
+      border-radius: 100px;
+      color: var(--accent);
+      background: oklch(58% 0.18 255 / 0.08);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .feature-card h4 { margin-bottom: 0.4rem; font-size: 0.98rem; }
+    .feature-card p { color: var(--muted); font-size: 0.86rem; }
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .evidence-card {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--card-bg);
+    }
+    .evidence-card__image {
+      position: relative;
+      min-height: 260px;
+      border-bottom: 1px solid var(--border);
+      background:
+        linear-gradient(135deg, oklch(58% 0.18 255 / 0.08), transparent),
+        var(--code-bg);
+    }
+    .evidence-card__image img {
+      width: 100%;
+      height: 100%;
+      min-height: 260px;
+      display: block;
+      object-fit: cover;
+      object-position: top left;
+    }
+    .evidence-card__fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 1rem;
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+    }
+    .evidence-card__image.is-missing .evidence-card__fallback {
+      display: grid;
+    }
+    .evidence-card__body {
+      padding: 1rem;
+    }
+    .evidence-card__body h4 {
+      margin-bottom: 0.35rem;
+      font-size: 0.98rem;
+    }
+    .evidence-card__body p {
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+    .feature-list {
+      display: grid;
+      gap: 0.85rem;
+    }
+    .feature-row {
+      display: grid;
+      grid-template-columns: 10px 1fr;
+      gap: 0.9rem;
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--card-bg);
+    }
+    .feature-row__number {
+      width: 8px;
+      height: 8px;
+      margin-top: 0.55rem;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: transparent;
+      font-size: 0;
+    }
+    .feature-row h4 {
+      margin-bottom: 0.25rem;
+      font-size: 0.95rem;
+    }
+    .feature-row p {
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+    .footer {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2rem;
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+    }
+    @media (max-width: 900px) {
+      .hero__content,
+      .dashboard__columns,
+      .code-cards,
+      .features-grid,
+      .evidence-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .header__actions { flex-wrap: wrap; }
+      .header__badge { order: -1; }
+    }
+    @media (max-width: 640px) {
+      .header { padding: 0 1rem; }
+      .main { padding: 0 1rem 3rem; }
+      .header__inner { height: auto; padding: 0.9rem 0; align-items: flex-start; flex-direction: column; }
+      .header__actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px;
+        gap: 8px;
+      }
+      .header__badge {
+        min-width: 0;
+        justify-content: center;
+        padding: 5px 8px;
+        white-space: nowrap;
+      }
+      .header__link {
+        min-width: 0;
+        justify-content: center;
+        padding: 0 8px;
+        white-space: nowrap;
+      }
+      .theme-toggle {
+        width: 34px;
+        min-width: 34px;
+      }
+      .hero { padding-top: 36px; }
+      .controls__inner { align-items: stretch; flex-direction: column; }
+      .controls__right { flex-direction: column; }
+      .stats-grid { grid-template-columns: 1fr; }
+      .code-cards {
+        gap: 0.75rem;
+      }
+      .code-card__label {
+        padding: 0.7rem 0.85rem;
+        font-size: 0.78rem;
+      }
+      .code-card pre {
+        min-height: 92px;
+        padding: 0.85rem;
+        font-size: 0.66rem;
+        line-height: 1.5;
+      }
+      .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header" id="header">
+    <div class="header__inner">
+      <div>
+        <h1 class="header__title">Zendesk Knowledge Hub</h1>
+        <p class="header__subtitle">Guide Analytics, GA4, FAQ Workflow</p>
+      </div>
+      <div class="header__actions">
+        <span class="header__badge"><span class="header__badge-dot"></span> Demo Mode</span>
+        <a class="header__link" href="https://github.com/ilhamsugoi/zendesk-knowledge-hub" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49.99.11-.77.42-1.3.76-1.6-2.66-.3-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23A11.5 11.5 0 0 1 12 5.8c1.02.01 2.05.14 3.01.4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.88.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.63-5.47 5.92.43.37.82 1.1.82 2.22v3.3c0 .32.22.69.82.58A12.01 12.01 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
+          Source Code
+        </a>
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="hero">
+      <div class="hero__content">
+        <div>
+          <span class="hero__tag">Portfolio Project</span>
+          <h2 class="hero__heading">
+            Help Center <span class="gradient-text">Analytics & FAQ Workflow</span> in one dashboard
+          </h2>
+          <p class="hero__description">
+            A Google Apps Script dashboard that pulls Zendesk Guide articles, GA4 Help Center search data, article performance, content gaps, and FAQ draft approvals into Google Sheets and a lightweight web app.
+          </p>
+          <div class="hero__tech-stack">
+            <span class="tech-pill">Google Apps Script</span>
+            <span class="tech-pill">Zendesk Guide API</span>
+            <span class="tech-pill">GA4 Data API</span>
+            <span class="tech-pill">Google Sheets</span>
+            <span class="tech-pill">Slack Review</span>
+          </div>
+        </div>
+        <div class="hero__visual">
+          <div class="flow-card">
+            <div class="flow-node">
+              <div class="flow-icon" aria-label="Zendesk">
+                <svg viewBox="0 0 120 92" role="img" aria-hidden="true">
+                  <path fill="#03363d" d="M22 0h46a46 46 0 0 1-46 46A46 46 0 0 1 22 0Z"/>
+                  <path fill="#03363d" d="M0 92 68 20v72H0Z"/>
+                  <path fill="#03363d" d="M76 0h44L76 54V0Z"/>
+                  <path fill="#03363d" d="M76 92a44 44 0 0 1 44-44v44H76Z"/>
+                </svg>
+              </div>
+              <div><strong>Zendesk Guide</strong><span>Articles, categories, votes, labels, content body</span></div>
+              <div class="flow-count">96</div>
+            </div>
+            <div class="flow-node">
+              <div class="flow-icon" aria-label="Google Analytics">
+                <svg viewBox="0 0 64 64" role="img" aria-hidden="true">
+                  <rect x="8" y="28" width="16" height="28" rx="8" fill="#fbbc04"/>
+                  <rect x="24" y="16" width="16" height="40" rx="8" fill="#ff8c00"/>
+                  <path d="M40 8h8a8 8 0 0 1 8 8v40a8 8 0 0 1-16 0V8Z" fill="#f57c00"/>
+                  <path d="M24 16h16v40H24z" fill="#ff9800" opacity=".55"/>
+                </svg>
+              </div>
+              <div><strong>GA4 Help Center</strong><span>Search demand, article views, engagement, gaps</span></div>
+              <div class="flow-count">1.2k</div>
+            </div>
+            <div class="flow-node">
+              <div class="flow-icon flow-icon--faq">FAQ</div>
+              <div><strong>FAQ Workflow</strong><span>Draft docs, Slack review, approved sync to master doc</span></div>
+              <div class="flow-count">9</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="controls__inner">
+        <div>
+          <h3 class="controls__title">Live Simulation</h3>
+          <p class="controls__desc">Click to simulate pulling reports and refreshing dashboard metrics with mock data.</p>
+        </div>
+        <div class="controls__right">
+          <button class="btn btn--primary" id="btnRun">Run All Reports</button>
+          <button class="btn btn--secondary" id="btnReset">Reset Demo</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="dashboard">
+      <div class="stats-grid">
+        <div class="stat-card stat-card--total" id="cardArticles">
+          <div class="stat-card__header"><span>Total Articles</span><span>Tracker</span></div>
+          <div class="stat-card__value" id="articleCount">96</div>
+          <div class="stat-card__footer">Active 82 | Draft 6</div>
+          <div class="stat-card__bar"></div>
+        </div>
+        <div class="stat-card" id="cardSearch">
+          <div class="stat-card__header"><span>Search Events</span><span>GA4</span></div>
+          <div class="stat-card__value" id="searchCount">742</div>
+          <div class="stat-card__footer">168 unique queries</div>
+          <div class="stat-card__bar"></div>
+        </div>
+        <div class="stat-card" id="cardViews">
+          <div class="stat-card__header"><span>Article Views</span><span>GA4</span></div>
+          <div class="stat-card__value" id="viewCount">5,680</div>
+          <div class="stat-card__footer">84 tracked pages</div>
+          <div class="stat-card__bar"></div>
+        </div>
+        <div class="stat-card" id="cardGaps">
+          <div class="stat-card__header"><span>Content Gaps</span><span>Priority</span></div>
+          <div class="stat-card__value" id="gapCount">12</div>
+          <div class="stat-card__footer">Low coverage search terms</div>
+          <div class="stat-card__bar"></div>
+        </div>
+      </div>
+
+      <div class="dashboard__columns">
+        <div class="panel">
+          <div class="panel__header">
+            <h3 class="panel__title">Console Output</h3>
+            <span class="panel__badge" id="consoleBadge">Idle</span>
+          </div>
+          <div class="panel__body">
+            <div class="console-output" id="consoleOutput">
+              <div class="console-line">Waiting for dashboard sync simulation...</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel__header">
+            <h3 class="panel__title">Dashboard Preview</h3>
+            <span class="panel__badge">Sample data</span>
+          </div>
+          <div class="panel__body">
+            <div class="dashboard-preview">
+              <div class="preview-row"><div><strong>Top Search</strong><span>reset account password</span></div><em>64</em></div>
+              <div class="preview-row"><div><strong>Top Article</strong><span>How to update your account details</span></div><em>812</em></div>
+              <div class="preview-row"><div><strong>FAQ Drafts</strong><span>Approved 4 | Revision 1</span></div><em>7</em></div>
+              <div class="preview-row"><div><strong>Helpful Rate</strong><span>278 total votes</span></div><em>81.2%</em></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__header">
+          <h3 class="panel__title">Top Search Demand and Content Gaps</h3>
+          <span class="panel__badge" id="tableBadge">5 rows</span>
+        </div>
+        <div class="panel__body">
+          <div class="table-wrapper">
+            <table class="metric-table">
+              <thead>
+                <tr>
+                  <th>Search Query</th>
+                  <th>Search Count</th>
+                  <th>Best Article</th>
+                  <th>Coverage</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="gapTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section__header">
+        <h3 class="section__title">How It Works</h3>
+        <p class="section__desc">The production web app runs inside Apps Script and writes all outputs to Google Sheets.</p>
+      </div>
+      <div class="code-cards">
+        <div class="code-card">
+          <div class="code-card__label">Pull Zendesk articles</div>
+          <pre><code>syncZendeskGuideToSheets()
+// Dashboard, Tracker, Full Content, Sync Log</code></pre>
+        </div>
+        <div class="code-card">
+          <div class="code-card__label">Pull GA4 metrics</div>
+          <pre><code>syncGA4HelpCenterDashboard()
+// Search Queries, Article Pages, Content Gaps</code></pre>
+        </div>
+        <div class="code-card">
+          <div class="code-card__label">Review FAQ drafts</div>
+          <pre><code>sendFAQReviewToSlack(faqId)
+// Approve, Request Revision, Open Doc</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section__header">
+        <h3 class="section__title">Real Implementation Evidence</h3>
+        <p class="section__desc">Screenshots from the deployed Apps Script web app, Slack review flow, and generated Google Sheets dashboard.</p>
+      </div>
+      <div class="evidence-grid">
+        <article class="evidence-card">
+          <div class="evidence-card__image">
+            <div class="evidence-card__fallback">Add screenshot: docs/assets/evidence/web-overview-dashboard.png</div>
+            <img src="assets/evidence/web-overview-dashboard.png" alt="Apps Script web app overview dashboard showing sidebar, KPI cards, top searches, content gaps, top articles, and workflow status." onerror="this.style.display='none';this.parentElement.classList.add('is-missing')">
+          </div>
+          <div class="evidence-card__body">
+            <h4>Web app overview dashboard</h4>
+            <p>The deployed web app is not only a command panel. It displays live metrics from Google Sheets, including total articles, GA4 search events, article views, content gaps, FAQ draft count, helpful rate, top searches, and workflow status.</p>
+          </div>
+        </article>
+        <article class="evidence-card">
+          <div class="evidence-card__image">
+            <div class="evidence-card__fallback">Add screenshot: docs/assets/evidence/faq-workflow-dashboard.png</div>
+            <img src="assets/evidence/faq-workflow-dashboard.png" alt="FAQ workflow screen with FAQ Drafts metric, workflow status, FAQ actions, and execution log." onerror="this.style.display='none';this.parentElement.classList.add('is-missing')">
+          </div>
+          <div class="evidence-card__body">
+            <h4>FAQ workflow dashboard</h4>
+            <p>The FAQ tab shows draft status and action buttons for setting up FAQ sheets, refreshing the template, creating a new draft, sending review, syncing approved drafts, and installing automatic sync.</p>
+          </div>
+        </article>
+        <article class="evidence-card">
+          <div class="evidence-card__image">
+            <div class="evidence-card__fallback">Add screenshot: docs/assets/evidence/slack-review-buttons.png</div>
+            <img src="assets/evidence/slack-review-buttons.png" alt="Slack FAQ Review Request message with Approve, Request Revision, and Open Doc buttons." onerror="this.style.display='none';this.parentElement.classList.add('is-missing')">
+          </div>
+          <div class="evidence-card__body">
+            <h4>Slack review approval flow</h4>
+            <p>Reviewers receive a Slack DM with the FAQ ID, title, owner, reviewer, review instructions, and action buttons. They can approve, request revision, or open the Google Doc directly from Slack.</p>
+          </div>
+        </article>
+        <article class="evidence-card">
+          <div class="evidence-card__image">
+            <div class="evidence-card__fallback">Add screenshot: docs/assets/evidence/sheets-dashboard-report.png</div>
+            <img src="assets/evidence/sheets-dashboard-report.png" alt="Google Sheets Dashboard report showing content inventory summary and search demand summary." onerror="this.style.display='none';this.parentElement.classList.add('is-missing')">
+          </div>
+          <div class="evidence-card__body">
+            <h4>Generated Google Sheets report</h4>
+            <p>The system writes a finished report to the main Dashboard sheet, combining Zendesk content inventory, GA4 search demand, article performance, content gaps, and FAQ workflow metrics.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section__header">
+        <h3 class="section__title">Complete Feature Coverage</h3>
+        <p class="section__desc">The production version is designed as an operational dashboard, automated sync tool, and FAQ review workflow in one Apps Script app.</p>
+      </div>
+      <div class="feature-list">
+        <div class="feature-row">
+          <div class="feature-row__number" aria-hidden="true"></div>
+          <div>
+            <h4>One-click full report sync</h4>
+            <p>The <strong>Pull All Reports</strong> action runs Zendesk sync first, then GA4 sync, then refreshes the main Dashboard sheet and web app metrics. This creates one finished report instead of separate manual exports.</p>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-row__number" aria-hidden="true"></div>
+          <div>
+            <h4>Automatic scheduled sync for approved FAQ drafts</h4>
+            <p>The <strong>Auto Sync</strong> action installs a time-based Apps Script trigger. Approved FAQ drafts can be appended to the master Google Doc automatically on a recurring schedule, so the team does not need to manually check approved rows every time.</p>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-row__number" aria-hidden="true"></div>
+          <div>
+            <h4>Zendesk Guide article sync</h4>
+            <p>Pulls categories, sections, article metadata, labels, votes, promoted/draft state, timestamps, and full article body from the Zendesk Help Center API into structured Google Sheets tabs.</p>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-row__number" aria-hidden="true"></div>
+          <div>
+            <h4>GA4 search demand and article performance</h4>
+            <p>Reads GA4 Help Center data, parses user search terms from Zendesk search URLs, tracks article page views, total users, sessions, engagement seconds, and engagement rate.</p>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-row__number" aria-hidden="true"></div>
+          <div>
+            <h4>Content gap detection</h4>
+            <p>Compares GA4 search queries against the Zendesk article tracker. Low match confidence queries are surfaced as content gaps with recommended actions such as creating a new article or improving titles and tags.</p>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-row__number" aria-hidden="true"></div>
+          <div>
+            <h4>Web app dashboard by category</h4>
+            <p>The web app has separate sections for Overview, Zendesk, GA4, FAQ, and Tools. It displays KPI cards, top searches, content gaps, top articles, workflow status, and operational action buttons.</p>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-row__number" aria-hidden="true"></div>
+          <div>
+            <h4>FAQ draft creation and Google Docs workflow</h4>
+            <p>Creates new FAQ draft Google Docs from the web app, logs each draft into the FAQ Drafts sheet, supports owner/reviewer/source fields, and keeps a master document for approved FAQ content.</p>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-row__number" aria-hidden="true"></div>
+          <div>
+            <h4>Slack review buttons</h4>
+            <p>Sends FAQ review requests to Slack with Approve, Request Revision, and Open Doc buttons. The interaction updates the FAQ Drafts sheet so review status stays visible in the dashboard.</p>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-row__number" aria-hidden="true"></div>
+          <div>
+            <h4>Sheet formatting and safe reset tools</h4>
+            <p>Includes formatting helpers for readable Sheets, dropdown status validation for FAQ drafts, and a safe clear action that deletes report tabs while preserving FAQ Drafts and FAQ Template.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section__header">
+        <h3 class="section__title">Key Features</h3>
+        <p class="section__desc">Built for support teams who need operational reporting, content gaps, and review workflow in one place.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-card__icon">Sheets</div>
+          <h4>Sheet-first dashboard</h4>
+          <p>Every report is written to readable Google Sheets, while the web app presents the same metric in a cleaner dashboard UI.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-card__icon">Search</div>
+          <h4>Search demand analysis</h4>
+          <p>Parses Help Center search terms from GA4 and compares them against Zendesk content coverage.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-card__icon">Review</div>
+          <h4>FAQ review workflow</h4>
+          <p>Creates draft Google Docs, tracks status in Sheets, and sends Slack review buttons for approval or revision.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Portfolio demo with mock data. Production version runs on Google Apps Script with Zendesk, GA4, Google Sheets, Google Docs, and Slack.</p>
+  </footer>
+
+  <script>
+    const rows = [
+      ['reset account password', 64, 'How to update your account details', 52, 'Improve FAQ wording'],
+      ['track delivery status', 58, 'Where to find shipment updates', 66, 'Covered, monitor performance'],
+      ['download monthly invoice', 43, 'Billing and invoice overview', 34, 'Improve title and tags'],
+      ['change registered email', 28, 'How to update your account details', 27, 'Add step-by-step screenshots'],
+      ['delete account permanently', 19, 'No strong match', 14, 'Create new policy article']
+    ];
+    const consoleLines = [
+      ['==================================================', 'header'],
+      ['Help Center Dashboard Sync', 'header'],
+      ['==================================================', 'header'],
+      ['[zendesk] fetched 96 articles from Guide API', 'success'],
+      ['[zendesk] wrote Tracker, Full Content, Dashboard, Sync Log', 'success'],
+      ['[ga4] parsed 742 search events and 168 unique queries', 'success'],
+      ['[ga4] matched queries against 96 Zendesk articles', 'success'],
+      ['[gap] 12 queries have low coverage confidence', 'warning'],
+      ['[faq] 7 draft rows found, 4 approved, 1 needs revision', 'success'],
+      ['[done] Dashboard metrics refreshed', 'header']
+    ];
+    const defaultCounts = { articleCount: '96', searchCount: '742', viewCount: '5,680', gapCount: '12' };
+    function renderRows() {
+      document.getElementById('gapTableBody').innerHTML = rows.map(row => `
+        <tr>
+          <td>${row[0]}</td>
+          <td>${row[1]}</td>
+          <td>${row[2]}</td>
+          <td><span class="status-badge">${row[3]}</span></td>
+          <td>${row[4]}</td>
+        </tr>
+      `).join('');
+    }
+    function addConsole(text, type = '') {
+      const output = document.getElementById('consoleOutput');
+      const line = document.createElement('div');
+      line.className = `console-line console-line--${type}`;
+      line.textContent = text;
+      output.appendChild(line);
+      output.scrollTop = output.scrollHeight;
+    }
+    function setCounts(values) {
+      Object.keys(values).forEach(id => document.getElementById(id).textContent = values[id]);
+    }
+    function activateCards(active) {
+      document.querySelectorAll('.stat-card').forEach(card => card.classList.toggle('active', active));
+    }
+    async function runDemo() {
+      const btn = document.getElementById('btnRun');
+      btn.disabled = true;
+      btn.textContent = 'Processing...';
+      document.getElementById('consoleBadge').textContent = 'Running';
+      document.getElementById('consoleOutput').innerHTML = '';
+      setCounts({ articleCount: '0', searchCount: '0', viewCount: '0', gapCount: '0' });
+      activateCards(false);
+      for (const [index, line] of consoleLines.entries()) {
+        await new Promise(resolve => setTimeout(resolve, index < 3 ? 120 : 360));
+        addConsole(line[0], line[1]);
+        if (index === 3) document.getElementById('articleCount').textContent = '96';
+        if (index === 5) document.getElementById('searchCount').textContent = '742';
+        if (index === 6) document.getElementById('viewCount').textContent = '5,680';
+        if (index === 7) document.getElementById('gapCount').textContent = '12';
+      }
+      activateCards(true);
+      document.getElementById('consoleBadge').textContent = 'Complete';
+      btn.disabled = false;
+      btn.textContent = 'Run All Reports';
+    }
+    function resetDemo() {
+      setCounts(defaultCounts);
+      activateCards(false);
+      document.getElementById('consoleBadge').textContent = 'Idle';
+      document.getElementById('consoleOutput').innerHTML = '<div class="console-line">Waiting for dashboard sync simulation...</div>';
+    }
+    function initTheme() {
+      const saved = localStorage.getItem('theme');
+      if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        if (isDark) {
+          document.documentElement.removeAttribute('data-theme');
+          localStorage.setItem('theme', 'light');
+        } else {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          localStorage.setItem('theme', 'dark');
+        }
+      });
+    }
+    document.getElementById('btnRun').addEventListener('click', runDemo);
+    document.getElementById('btnReset').addEventListener('click', resetDemo);
+    renderRows();
+    initTheme();
+  </script>
+</body>
+</html>

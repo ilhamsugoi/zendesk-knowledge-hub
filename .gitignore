@@ -1,0 +1,13 @@
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+credentials.json
+token.json
+service-account*.json
+*.pem
+node_modules/
+.clasp.json
+.clasprc.json
+dist/
